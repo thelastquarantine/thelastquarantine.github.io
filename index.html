@@ -95,6 +95,22 @@ canvas { display: block; width: 100vw; height: 100vh; }
 <div id="ui">
   <div id="crosshair"></div>
   <div style="position:fixed;right:18px;bottom:6px;font-size:12px;font-weight:700;letter-spacing:1px;color:rgba(225,240,220,0.82);text-shadow:0 1px 6px rgba(0,0,0,0.95);z-index:60;pointer-events:none;">© Tüm Hakları Eymen Asaf'a Aittir</div>
+  <div id="pauseMenu" style="display:none;position:fixed;inset:0;background:rgba(6,10,8,0.82);backdrop-filter:blur(8px);z-index:55;flex-direction:column;align-items:center;justify-content:center;color:#e8ece6;pointer-events:auto;">
+    <h2 style="font-size:42px;letter-spacing:4px;margin:0 0 8px 0;color:#f4f7f2;border-bottom:3px solid #76c843;padding-bottom:8px;">OYUN DURAKLATILDI</h2>
+    <p style="color:#a3bfa0;margin:0 0 24px 0;font-size:14px;">Devam etmek veya grafik kalitesini değiştirmek için seçim yapın</p>
+    <div style="background:rgba(15,24,18,0.85);border:1px solid rgba(130,185,110,0.3);border-radius:10px;padding:18px 26px;margin-bottom:24px;text-align:center;">
+      <div style="font-weight:700;letter-spacing:2px;margin-bottom:12px;color:#8ce052;">GRAFİK KALİTESİ</div>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button type="button" id="gfxLowBtn" style="padding:10px 20px;font-size:14px;background:#26332a;color:#d5dfd2;">DÜŞÜK (60 FPS)</button>
+        <button type="button" id="gfxMedBtn" style="padding:10px 20px;font-size:14px;background:#26332a;color:#d5dfd2;">ORTA</button>
+        <button type="button" id="gfxHighBtn" style="padding:10px 20px;font-size:14px;background:#58b02c;color:#0b120c;">ULTRA (30 FPS)</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:14px;">
+      <button type="button" id="resumeBtn">DEVAM ET</button>
+      <button type="button" onclick="location.reload()" style="background:#3a453e;color:#e8ece6;box-shadow:none;">ANA MENÜ</button>
+    </div>
+  </div>
 
       <div id="overlay">
       <div class="subtitle">POST-APOCALYPTIC SURVIVAL</div>
@@ -134,6 +150,7 @@ canvas { display: block; width: 100vw; height: 100vh; }
   var clouds = [], zombies = [], lootBoxes = [], bullets = [], obstacles = [], corpses = [], sparks = [];
   var sporeBombs = [], gasClouds = [];
   var rainSystem, sporeDustSystem, muzzleLight, muzzleLightTimer = 0, lastFrameTime = 0;
+  var isPaused = false, gfxQuality = 'ultra', frameInterval = 31.5;
 
 var isMouseDown = false;
 
@@ -730,7 +747,7 @@ function createGunMesh(gunType) {
 
     document.body.addEventListener('click', function() {
       initAudio();
-      if (oyunAktif && !isLocked) {
+      if (oyunAktif && !isLocked && !isPaused) {
         try { document.body.requestPointerLock(); } catch(err) {}
     
       }
@@ -763,9 +780,6 @@ function createGunMesh(gunType) {
       if (isLocked) {
         overlay.style.display = 'none';
         oyunAktif = true;
-      } else {
-        overlay.style.display = 'flex';
-        oyunAktif = false;
       }
     });
 
@@ -777,6 +791,7 @@ function createGunMesh(gunType) {
     });
 
     startBtn.addEventListener('click', function() {
+lockGraceUntil = Date.now() + 500;
       initAudio();
       overlay.style.display = 'none';
       oyunAktif = true;
@@ -1590,15 +1605,84 @@ function createGunMesh(gunType) {
       overlay.innerHTML = '<h1 style="color:#ff4444;">ÖLÜLDÜNÜZ</h1><p>Toplam Öldürülen Zombi: ' + killCount + '</p><button onclick="location.reload()">Tekrar Dene</button>';
     }
   }
+  function setGraphicsQuality(level) {
+    gfxQuality = level;
+    var lowB = document.getElementById('gfxLowBtn');
+    var medB = document.getElementById('gfxMedBtn');
+    var highB = document.getElementById('gfxHighBtn');
+    if (lowB && medB && highB) {
+      lowB.style.background = level === 'low' ? '#58b02c' : '#26332a';
+      lowB.style.color = level === 'low' ? '#0b120c' : '#d5dfd2';
+      medB.style.background = level === 'med' ? '#58b02c' : '#26332a';
+      medB.style.color = level === 'med' ? '#0b120c' : '#d5dfd2';
+      highB.style.background = level === 'ultra' ? '#58b02c' : '#26332a';
+      highB.style.color = level === 'ultra' ? '#0b120c' : '#d5dfd2';
+    }
+    if (level === 'low') {
+      frameInterval = 15.5;
+      renderer.shadowMap.enabled = false;
+      if (rainSystem) rainSystem.visible = false;
+      if (sporeDustSystem) sporeDustSystem.visible = false;
+      renderer.setPixelRatio(1);
+    } else if (level === 'med') {
+      frameInterval = 22.0;
+      renderer.shadowMap.enabled = true;
+      if (dirLightObj) { dirLightObj.shadow.mapSize.width = 1024; dirLightObj.shadow.mapSize.height = 1024; }
+      if (rainSystem) rainSystem.visible = true;
+      if (sporeDustSystem) sporeDustSystem.visible = false;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+    } else {
+      frameInterval = 31.5;
+      renderer.shadowMap.enabled = true;
+      if (dirLightObj) { dirLightObj.shadow.mapSize.width = 2048; dirLightObj.shadow.mapSize.height = 2048; }
+      if (rainSystem) rainSystem.visible = true;
+      if (sporeDustSystem) sporeDustSystem.visible = true;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    }
+  }
+
+  var lockGraceUntil = 0;
+
+  function togglePause(forceState) {
+    if (!oyunAktif) return;
+    isPaused = (typeof forceState === 'boolean') ? forceState : !isPaused;
+    var pm = document.getElementById('pauseMenu');
+    if (pm) pm.style.display = isPaused ? 'flex' : 'none';
+    if (isPaused) {
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else {
+      lockGraceUntil = Date.now() + 500;
+      try { document.body.requestPointerLock(); } catch (err) {}
+    }
+  }
+
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'KeyP') togglePause();
+  });
+
+  document.addEventListener('pointerlockchange', function () {
+    if (document.pointerLockElement) {
+      lockGraceUntil = 0;
+    } else if (oyunAktif && !isPaused && Date.now() > lockGraceUntil) {
+      togglePause(true);
+    }
+  });
+
+  if (document.getElementById('resumeBtn')) {
+    document.getElementById('resumeBtn').addEventListener('click', function () { togglePause(false); });
+    document.getElementById('gfxLowBtn').addEventListener('click', function () { setGraphicsQuality('low'); });
+    document.getElementById('gfxMedBtn').addEventListener('click', function () { setGraphicsQuality('med'); });
+    document.getElementById('gfxHighBtn').addEventListener('click', function () { setGraphicsQuality('ultra'); });
+  }
     function animate(now) {
     requestAnimationFrame(animate);
     if (!now) now = performance.now();
-    if (now - lastFrameTime < 31.5) return;
+    if (now - lastFrameTime < frameInterval) return;
     lastFrameTime = now;
 
-    if (oyunAktif) {
-      update();
-      update();
+        if (oyunAktif && !isPaused) {
+            update();
+      if (gfxQuality !== 'low') update();
       if (muzzleLightTimer > 0) {
         muzzleLightTimer--;
         if (muzzleLightTimer <= 0 && muzzleLight) muzzleLight.intensity = 0;
