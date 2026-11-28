@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stickman Survival 3D — TPS & FPS</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #1a1e24; color: #fff; font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+canvas { display: block; width: 100vw; height: 100vh; }
+#ui { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 20px; }
+#crosshair { position: absolute; top: 50%; left: 50%; width: 22px; height: 22px; border: 2px solid #00ff9f; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; transition: all 0.15s; }
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(8, 12, 10, 0.88) 0%, rgba(8, 12, 10, 0.35) 55%, rgba(8, 12, 10, 0.68) 100%),
+                  url('menu-bg.png') center/cover no-repeat;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      padding-left: 8vw;
+      color: #e8ece6;
+      z-index: 50;
+      pointer-events: auto;
+      text-align: left;
+    }
+    #overlay h1 {
+      font-size: clamp(38px, 5vw, 70px);
+      font-weight: 900;
+      letter-spacing: 5px;
+      margin: 0 0 10px 0;
+      color: #f4f7f2;
+      text-shadow: 0 4px 25px rgba(0, 0, 0, 0.9), 0 0 30px rgba(94, 255, 41, 0.25);
+      border-left: 6px solid #76c843;
+      padding-left: 18px;
+      line-height: 1.05;
+    }
+    #overlay .subtitle {
+      font-size: 16px;
+      letter-spacing: 3px;
+      color: #a3bfa0;
+      margin: 0 0 26px 24px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+    #overlay .controls-box {
+      background: rgba(12, 18, 14, 0.65);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(130, 185, 110, 0.28);
+      border-radius: 10px;
+      padding: 16px 22px;
+      margin-bottom: 28px;
+      max-width: 520px;
+      line-height: 1.75;
+      font-size: 14px;
+      color: #d5dfd2;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+    }
+    button {
+      padding: 16px 46px;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: #0b120c;
+      background: linear-gradient(135deg, #8ce052 0%, #58b02c 100%);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(118, 200, 67, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    button:hover {
+      transform: scale(1.04);
+      box-shadow: 0 0 38px rgba(140, 224, 82, 0.75);
+    }
+
+#health-bar-container { position: absolute; top: 25px; left: 25px; width: 210px; height: 22px; background: rgba(0,0,0,0.65); border: 2px solid #333; border-radius: 10px; overflow: hidden; }
+#health-fill { height: 100%; width: 100%; background: #00ff9f; transition: width 0.2s, background 0.2s; }
+#kill-score { position: absolute; top: 25px; left: 255px; font-size: 17px; font-weight: bold; background: rgba(0,0,0,0.65); padding: 6px 14px; border-radius: 8px; border: 1px solid #444; }
+#wave-indicator { position: absolute; top: 25px; left: 430px; font-size: 18px; color: #ffaa00; font-weight: 800; background: rgba(0,0,0,0.7); padding: 6px 16px; border-radius: 8px; border: 1px solid #ffaa00; }
+#cam-mode-indicator { position: absolute; top: 25px; right: 145px; font-size: 14px; color: #00ff9f; font-weight: bold; background: rgba(0,0,0,0.65); padding: 7px 13px; border-radius: 8px; border: 1px solid #00ff9f; }
+#day-night-indicator { position: absolute; top: 25px; right: 25px; font-size: 14px; background: rgba(0,0,0,0.65); padding: 7px 13px; border-radius: 8px; border: 1px solid #444; }
+#flashlight-indicator { position: absolute; bottom: 25px; left: 25px; font-size: 15px; font-weight: bold; color: #00ff9f; background: rgba(0,0,0,0.65); padding: 6px 12px; border-radius: 8px; }
+#loot-hint { position: absolute; bottom: 70px; left: 25px; font-size: 14px; color: #00ff9f; background: rgba(0,0,0,0.7); padding: 6px 12px; border-radius: 8px; border: 1px solid #00ff9f; display: none; }
+#weapon-hud { position: absolute; bottom: 25px; right: 25px; text-align: right; }
+#weapon-name { font-size: 15px; font-weight: 800; color: #ffaa00; margin-bottom: 5px; letter-spacing: 1px; }
+#ammo-count { font-size: 22px; font-weight: bold; color: #00ff9f; background: rgba(0,0,0,0.75); padding: 8px 16px; border-radius: 8px; border: 1px solid #00ff9f; display: inline-block; }
+#controls-hint { position: absolute; bottom: 95px; right: 25px; font-size: 13px; color: #bbb; background: rgba(0,0,0,0.55); padding: 6px 10px; border-radius: 6px; }
+#damage-flash { position: absolute; inset: 0; background: rgba(255,0,0,0); pointer-events: none; z-index: 40; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="ui">
+  <div id="crosshair"></div>
+      <div id="overlay">
+      <div class="subtitle">POST-APOCALYPTIC SURVIVAL</div>
+      <h1>THE LAST<br>QUARANTINE</h1>
+      <div class="controls-box">
+        <b>W A S D</b>: Hareket &nbsp;•&nbsp; <b>Shift</b>: Koş &nbsp;•&nbsp; <b>Space</b>: Zıpla / Engel Atla<br>
+        <b>Sol Tık</b>: Ateş &nbsp;•&nbsp; <b>Sağ Tık</b>: Nişan &nbsp;•&nbsp; <b>R</b>: Şarjör &nbsp;•&nbsp; <b>F</b>: El Feneri<br>
+        <b>1 / 2 / 3</b>: Tabanca • Pompalı • Taramalı &nbsp;•&nbsp; <b>V</b>: TPS/FPS &nbsp;•&nbsp; <b>C</b>: Ön Kamera
+      </div>
+      <button id="startBtn">OYUNA BAŞLA</button>
+    </div>
+  <div id="health-bar-container"><div id="health-fill"></div></div>
+  <div id="kill-score">Öldürülen: 0</div>
+  <div id="wave-indicator">DALGA 1</div>
+  <div id="cam-mode-indicator">Kamera: TPS (V)</div>
+  <div id="day-night-indicator">GÜNDÜZ</div>
+  <div id="flashlight-indicator">Fener: KAPALI</div>
+  <div id="loot-hint"></div>
+  <div id="headshot-banner" style="position:absolute; top:38%; left:50%; transform:translate(-50%,-50%); font-size:28px; font-weight:900; color:#ff2a2a; text-shadow:0 0 14px #000; letter-spacing:2px; opacity:0; transition:opacity 0.15s; pointer-events:none;">HEADSHOT!</div>
+  <div id="controls-hint">1: Tabanca | 2: Pompalı | V: TPS/FPS | F: Fener | R: Şarjör</div>
+  <div id="weapon-hud">
+    <div id="weapon-name">[1] TABANCA</div>
+    <div id="ammo-count">12 / 24</div>
+  </div>
+  <div id="damage-flash"></div>
+  <div id="vignette" style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle, rgba(0,0,0,0) 52%, rgba(0,5,2,0.72) 100%);z-index:5;"></div>
+</div>
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  var scene, camera, renderer, flashlight, flashlightTarget;
+  var playerGrp, playerTorso, playerHead, armL, armR, legL, legR;
+    var tpsPistolModel, tpsShotgunModel, tpsRifleModel, fpsWeaponGrp, fpsPistol, fpsShotgun, fpsRifle, fpsMuzzle;
+  var holsterPistol, packShotgun, packRifle, weaponDrawTimer = 0;
+  var clouds = [], zombies = [], lootBoxes = [], bullets = [], obstacles = [], corpses = [], sparks = [];
+  var sporeBombs = [], gasClouds = [];
+  var rainSystem, sporeDustSystem, muzzleLight, muzzleLightTimer = 0, lastFrameTime = 0;
+
+var isMouseDown = false;
+
+  var keys = { w:0, a:0, s:0, d:0, shift:false };
+  var isLocked = false, oyunAktif = false, flashlightOn = false;
+  var isTPS = true; // Varsayılan olarak resimdeki gibi TPS Çöp Adam görünümü!
+var isAiming = false;
+  var isLookBack = false;
+  var playerVelY = 0, isGrounded = true;
+  var yaw = 0, pitch = 0;
+  var speed = 0.09, runSpeed = 0.17;
+  var walkCycle = 0, weaponBobTime = 0, weaponRecoil = 0;
+
+  var audioCtx, ambienceOsc, ambienceGain;
+  var sun, moon, hemisphereLight, dirLightObj;
+  var timeOfDay = 0.22; // Aydınlık gündüz başlangıcı (resimdeki gibi net görünüm)
+  var health = 100, damageFlashTimer = 0, killCount = 0;
+  var lastFootstepTime = 0, zombieGroanTimer = 0;
+  var wave = 1, waveTimer = 0, waveActive = false;
+
+  var currentWeapon = 1;
+  var weapons = {
+    1: { name: '[1] TABANCA', magSize: 12, ammo: 12, reserve: 24, cooldown: 260, pellets: 1, spread: 0, damage: 1, bulletSpeed: 1.35 },
+    2: { name: '[2] POMPALI TÜFEK', magSize: 6, ammo: 6, reserve: 12, cooldown: 750, pellets: 6, spread: 0.09, damage: 1, bulletSpeed: 1.15 },    3: { name: ' [3] TARAMALI TÜFEK', magSize: 30, ammo: 30, reserve: 60, cooldown: 110, pellets: 1, spread: 0.025, damage: 1, bulletSpeed: 1.55 }
+
+  };
+  var lastShotTime = 0, reloadTimer = 0, isReloading = false;
+
+  var canvas = document.getElementById('gameCanvas');
+  var overlay = document.getElementById('overlay');
+  var startBtn = document.getElementById('startBtn');
+  var flashIndicator = document.getElementById('flashlight-indicator');
+  var healthFill = document.getElementById('health-fill');
+  var dayNightIndicator = document.getElementById('day-night-indicator');
+  var camModeIndicator = document.getElementById('cam-mode-indicator');
+  var damageFlash = document.getElementById('damage-flash');
+  var killScoreEl = document.getElementById('kill-score');
+  var waveIndicator = document.getElementById('wave-indicator');
+  var weaponNameEl = document.getElementById('weapon-name');
+  var ammoCountEl = document.getElementById('ammo-count');
+  var lootHint = document.getElementById('loot-hint');
+  var crosshair = document.getElementById('crosshair');
+  var headshotBanner = document.getElementById('headshot-banner');
+  var headshotBannerTimer = 0;
+  // Kan lekeli yeşil çöp adam zombi dokusu üretici (CanvasTexture)
+  function createBloodyGreenTexture() {
+    var c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#32b838';
+    ctx.fillRect(0, 0, 128, 128);
+    for (var i = 0; i < 65; i++) {
+      ctx.fillStyle = Math.random() > 0.35 ? 'rgba(210, 35, 15, 0.78)' : 'rgba(25, 110, 30, 0.65)';
+      ctx.beginPath();
+      ctx.arc(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return new THREE.CanvasTexture(c);
+  }
+  var zombieSkinTex;
+
+  function updateWeaponHUD() {
+    var w = weapons[currentWeapon];
+    weaponNameEl.textContent = w.name;
+    if (isReloading) {
+      ammoCountEl.textContent = 'YENİLENİYOR...';
+    } else {
+      ammoCountEl.textContent = w.ammo + ' / ' + w.reserve;
+    }
+    var empty = (w.ammo === 0 && w.reserve === 0);
+    ammoCountEl.style.color = empty ? '#ff4444' : '#00ff9f';
+    ammoCountEl.style.borderColor = empty ? '#ff4444' : '#00ff9f';
+    crosshair.style.width = currentWeapon === 2 ? '44px' : '20px';
+    crosshair.style.height = currentWeapon === 2 ? '44px' : '20px';
+  }
+
+     function switchWeapon(num) {
+    if (currentWeapon === num) return;
+    isReloading = false;
+    reloadTimer = 0;
+    currentWeapon = num;
+    weaponDrawTimer = 18;
+    if (tpsPistolModel) tpsPistolModel.visible = (num === 1);
+    if (tpsShotgunModel) tpsShotgunModel.visible = (num === 2);
+    if (tpsRifleModel) tpsRifleModel.visible = (num === 3);
+    if (holsterPistol) holsterPistol.visible = (num !== 1);
+    if (packShotgun) packShotgun.visible = (num !== 2);
+    if (packRifle) packRifle.visible = (num !== 3);
+    if (fpsPistol) fpsPistol.visible = (num === 1);
+    if (fpsShotgun) fpsShotgun.visible = (num === 2);
+    if (fpsRifle) fpsRifle.visible = (num === 3);
+    playTone(420, 'triangle', 0.06, 0.1);
+    playTone(620, 'triangle', 0.07, 0.1, audioCtx ? audioCtx.currentTime + 0.05 : 0);
+        updateWeaponHUD();
+  }
+  function buildStickmanBody(mat, isPlayer) {
+    var grp = new THREE.Group();
+    if (!isPlayer) {
+      var zc = document.createElement('canvas'); zc.width = 64; zc.height = 64;
+      var zctx = zc.getContext('2d');
+      zctx.fillStyle = '#2d6a3e'; zctx.fillRect(0, 0, 64, 64);
+      zctx.fillStyle = '#5e1919'; zctx.fillRect(10, 18, 22, 16); zctx.fillRect(36, 40, 14, 12);
+      zctx.fillStyle = '#1b3d24'; zctx.fillRect(0, 0, 64, 8); zctx.fillRect(0, 56, 64, 8);
+      var zTex = new THREE.CanvasTexture(zc);
+      var zBodyMat = new THREE.MeshStandardMaterial({ map: zTex, roughness: 0.9 });
+
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), mat);
+      head.position.y = 1.68; head.castShadow = true; grp.add(head);
+      var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.13, 0.68, 10), zBodyMat);
+      torso.position.y = 1.12; torso.castShadow = true; grp.add(torso);
+      var armGeo = new THREE.CylinderGeometry(0.055, 0.05, 0.58, 8);
+      var aL = new THREE.Mesh(armGeo, mat); aL.position.set(-0.22, 1.18, 0); aL.castShadow = true; grp.add(aL);
+      var aR = new THREE.Mesh(armGeo, mat); aR.position.set(0.22, 1.18, 0); aR.castShadow = true; grp.add(aR);
+      var legGeo = new THREE.CylinderGeometry(0.065, 0.055, 0.72, 8);
+      var lL = new THREE.Mesh(legGeo, zBodyMat); lL.position.set(-0.11, 0.38, 0); lL.castShadow = true; grp.add(lL);
+      var lR = new THREE.Mesh(legGeo, zBodyMat); lR.position.set(0.11, 0.38, 0); lR.castShadow = true; grp.add(lR);
+      return { grp: grp, head: head, torso: torso, armL: aL, armR: aR, legL: lL, legR: lR };
+    }
+
+    var fc = document.createElement('canvas'); fc.width = 128; fc.height = 128;
+    var fctx = fc.getContext('2d');
+    fctx.fillStyle = '#d9a482'; fctx.fillRect(0, 0, 128, 128);
+    fctx.fillStyle = 'rgba(38, 26, 18, 0.88)';
+    fctx.fillRect(0, 78, 128, 50);
+    fctx.fillRect(46, 68, 36, 10);
+    fctx.fillStyle = '#c48368'; fctx.fillRect(54, 79, 20, 4);
+    fctx.fillStyle = '#241811';
+    fctx.fillRect(42, 44, 16, 4); fctx.fillRect(70, 44, 16, 4);
+    fctx.fillStyle = '#f2f2f2';
+    fctx.fillRect(45, 51, 11, 6); fctx.fillRect(72, 51, 11, 6);
+    fctx.fillStyle = '#2e1f14';
+    fctx.fillRect(48, 51, 5, 6); fctx.fillRect(75, 51, 5, 6);
+    fctx.fillStyle = 'rgba(150, 95, 65, 0.45)';
+    fctx.fillRect(61, 52, 6, 15);
+    var faceTex = new THREE.CanvasTexture(fc);
+
+    var jc = document.createElement('canvas'); jc.width = 128; jc.height = 128;
+    var jctx = jc.getContext('2d');
+    jctx.fillStyle = '#4b5335'; jctx.fillRect(0, 0, 128, 128);
+    jctx.fillStyle = 'rgba(25, 30, 18, 0.35)';
+    jctx.fillRect(14, 24, 30, 26); jctx.fillRect(84, 24, 30, 26);
+    jctx.fillRect(12, 72, 34, 34); jctx.fillRect(82, 72, 34, 34);
+    jctx.fillStyle = '#2b301e'; jctx.fillRect(0, 62, 128, 5);
+    var jacketTex = new THREE.CanvasTexture(jc);
+
+    var pc = document.createElement('canvas'); pc.width = 64; pc.height = 64;
+    var pctx = pc.getContext('2d');
+    pctx.fillStyle = '#2a3b4c'; pctx.fillRect(0, 0, 64, 64);
+    pctx.fillStyle = 'rgba(75, 98, 120, 0.35)';
+    pctx.fillRect(12, 24, 16, 18); pctx.fillRect(38, 28, 14, 16);
+    var jeansTex = new THREE.CanvasTexture(pc);
+
+    var skinMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.75 });
+    var plainSkinMat = new THREE.MeshStandardMaterial({ color: 0xd9a482, roughness: 0.75 });
+    var hairMat = new THREE.MeshStandardMaterial({ color: 0x261c16, roughness: 0.9 });
+    var jacketMat = new THREE.MeshStandardMaterial({ map: jacketTex, roughness: 0.85 });
+    var hoodieMat = new THREE.MeshStandardMaterial({ color: 0x5c6063, roughness: 0.9 });
+    var jeansMat = new THREE.MeshStandardMaterial({ map: jeansTex, roughness: 0.88 });
+    var bootMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.85 });
+    var packMat = new THREE.MeshStandardMaterial({ color: 0x6b5d42, roughness: 0.9 });
+    var leatherMat = new THREE.MeshStandardMaterial({ color: 0x2c1e14, roughness: 0.8 });
+
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 14), skinMat);
+    head.position.y = 1.69; head.rotation.y = Math.PI / 2; head.castShadow = true; grp.add(head);
+    var hair = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat);
+    hair.position.set(0, 1.72, 0.03); hair.rotation.x = 0.22; grp.add(hair);
+
+    var torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.66, 0.25), jacketMat);
+    torso.position.y = 1.15; torso.castShadow = true; grp.add(torso);
+    var hoodieFront = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.64, 0.265), hoodieMat);
+    hoodieFront.position.set(0, 1.15, -0.005); grp.add(hoodieFront);
+    var zipper = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.64, 0.272), leatherMat);
+    zipper.position.set(0, 1.15, -0.006); grp.add(zipper);
+    var hoodCollar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.048, 8, 14), hoodieMat);
+    hoodCollar.rotation.x = Math.PI / 2.2; hoodCollar.position.set(0, 1.48, 0.02); grp.add(hoodCollar);
+
+    var backpack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.54, 0.22), packMat);
+    backpack.position.set(0, 1.18, 0.21); backpack.castShadow = true; grp.add(backpack);
+    var packPocket = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.06), leatherMat);
+    packPocket.position.set(0, 1.06, 0.33); grp.add(packPocket);
+    var strapL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.28), leatherMat);
+    strapL.position.set(-0.14, 1.18, 0.02); grp.add(strapL);
+    var strapR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.28), leatherMat);
+    strapR.position.set(0.14, 1.18, 0.02); grp.add(strapR);
+
+    packShotgun = createGunMesh(2);
+    packShotgun.position.set(-0.23, 1.24, 0.24);
+    packShotgun.rotation.set(Math.PI / 2.1, 0.2, 0.15);
+    grp.add(packShotgun);
+
+    packRifle = createGunMesh(3);
+    packRifle.position.set(0.23, 1.24, 0.24);
+    packRifle.rotation.set(Math.PI / 2.1, -0.2, -0.15);
+    grp.add(packRifle);
+
+    var armGeo = new THREE.CylinderGeometry(0.072, 0.062, 0.56, 8);
+    var aL = new THREE.Mesh(armGeo, jacketMat);
+    aL.position.set(-0.28, 1.18, 0); aL.castShadow = true; grp.add(aL);
+    var handL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), plainSkinMat);
+    handL.position.set(0, -0.3, 0); aL.add(handL);
+
+    var aR = new THREE.Mesh(armGeo, jacketMat);
+    aR.position.set(0.28, 1.18, 0); aR.castShadow = true; grp.add(aR);
+    var handR = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), plainSkinMat);
+    handR.position.set(0, -0.3, 0); aR.add(handR);
+
+    var legGeo = new THREE.CylinderGeometry(0.095, 0.078, 0.68, 8);
+    var lL = new THREE.Mesh(legGeo, jeansMat);
+    lL.position.set(-0.12, 0.44, 0); lL.castShadow = true; grp.add(lL);
+    var bootL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.26), bootMat);
+    bootL.position.set(0, -0.36, -0.04); lL.add(bootL);
+
+    var lR = new THREE.Mesh(legGeo, jeansMat);
+    lR.position.set(0.12, 0.44, 0); lR.castShadow = true; grp.add(lR);
+    var bootR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.26), bootMat);
+    bootR.position.set(0, -0.36, -0.04); lR.add(bootR);
+
+    var holster = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.14), leatherMat);
+    holster.position.set(0.11, 0.14, 0); lR.add(holster);
+    holsterPistol = createGunMesh(1);
+    holsterPistol.position.set(0.12, 0.18, -0.02);
+    holsterPistol.rotation.set(Math.PI / 2, 0, 0);
+    holsterPistol.visible = false;
+    lR.add(holsterPistol);
+       return { grp: grp, head: head, torso: torso, armL: aL, armR: aR, legL: lL, legR: lR };
+  }
+
+function createGunMesh(gunType) {
+    var g = new THREE.Group();
+    var darkMetal = new THREE.MeshStandardMaterial({ color: 0x1d2024, metalness: 0.85, roughness: 0.25 });
+    var woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3618, roughness: 0.75 });
+    if (gunType === 1) {
+      var slide = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.32), darkMetal);
+      slide.position.set(0, 0.03, -0.1);
+      g.add(slide);
+      var grip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.15, 0.08), darkMetal);
+      grip.position.set(0, -0.07, 0.02);
+      grip.rotation.x = 0.22;
+      g.add(grip);
+    } else if (gunType === 2) {
+      var receiver = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.38), darkMetal);
+      receiver.position.set(0, 0.02, -0.1);
+      g.add(receiver);
+      var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.55, 10), darkMetal);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, 0.045, -0.45);
+      g.add(barrel);
+      var pump = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.22, 10), woodMat);
+      pump.rotation.x = Math.PI / 2;
+      pump.position.set(0, -0.005, -0.36);
+      g.add(pump);
+      var stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.28), woodMat);
+      stock.position.set(0, -0.03, 0.2);
+      stock.rotation.x = -0.18;
+      g.add(stock);
+    } else {
+      var rBody = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.085, 0.48), darkMetal);
+      rBody.position.set(0, 0.02, -0.12);
+      g.add(rBody);
+      var rBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.45, 10), darkMetal);
+      rBarrel.rotation.x = Math.PI / 2;
+      rBarrel.position.set(0, 0.04, -0.48);
+      g.add(rBarrel);
+      var mag = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.22, 0.08), darkMetal);
+      mag.position.set(0, -0.11, -0.14);
+      mag.rotation.x = -0.25;
+      g.add(mag);
+      var rStock = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.26), darkMetal);
+      rStock.position.set(0, -0.02, 0.22);
+      g.add(rStock);
+    }
+    return g;
+  }
+
+  function init() {
+    zombieSkinTex = createBloodyGreenTexture();
+
+    scene = new THREE.Scene();
+       scene.background = new THREE.Color(0x161f1a);
+    scene.fog = new THREE.FogExp2(0x18231c, 0.026);
+
+    camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1000);
+    scene.add(camera);
+
+    flashlight = new THREE.SpotLight(0xfff5d6, 6, 70, Math.PI / 4, 0.5, 1);
+    flashlight.castShadow = true;
+    flashlight.visible = false;
+        flashlightTarget = new THREE.Object3D();
+    scene.add(flashlightTarget);
+    scene.add(flashlight);
+    flashlight.target = flashlightTarget;
+
+    scene.add(new THREE.AmbientLight(0x28382e, 0.65));
+
+    dirLightObj = new THREE.DirectionalLight(0x7c9689, 0.55);
+    dirLightObj.position.set(25, 45, 25);
+    dirLightObj.castShadow = true;
+    dirLightObj.shadow.camera.left = -50;
+    dirLightObj.shadow.camera.right = 50;
+    dirLightObj.shadow.camera.top = 50;
+    dirLightObj.shadow.camera.bottom = -50;
+    dirLightObj.shadow.mapSize.width = 2048;
+    dirLightObj.shadow.mapSize.height = 2048;
+    scene.add(dirLightObj);
+
+    hemisphereLight = new THREE.HemisphereLight(0x4f6b5d, 0x18211a, 0.55);
+    scene.add(hemisphereLight);
+
+    sun = new THREE.Mesh(new THREE.SphereGeometry(1.8, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffcc33 }));
+    scene.add(sun);
+    moon = new THREE.Mesh(new THREE.SphereGeometry(1.2, 12, 12), new THREE.MeshBasicMaterial({ color: 0xddeeff }));
+    scene.add(moon);
+
+    var cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
+    for (var ci = 0; ci < 18; ci++) {
+      var cGrp = new THREE.Group();
+      for (var pi = 0; pi < 4; pi++) {
+        var puff = new THREE.Mesh(new THREE.BoxGeometry(5 + Math.random()*7, 1.6 + Math.random()*1.4, 4 + Math.random()*5), cloudMat);
+        puff.position.set((Math.random()-0.5)*7, (Math.random()-0.5)*1.2, (Math.random()-0.5)*5);
+        cGrp.add(puff);
+      }
+      cGrp.position.set((Math.random()-0.5)*180, 32 + Math.random()*14, (Math.random()-0.5)*180);
+      cGrp.userData = { speed: 0.015 + Math.random()*0.02 };
+      scene.add(cGrp);
+      clouds.push(cGrp);
+    }
+
+        // Last of Us Tarzı Prosedürel Tuğla ve Çatlak Asfalt Dokuları (Ekran Kartı Dostu)
+    function createAsphaltTex() {
+      var c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = '#3a3e42'; ctx.fillRect(0, 0, 256, 256);
+      for (var i = 0; i < 900; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(25,28,30,0.4)' : 'rgba(85,90,95,0.3)';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+      }
+      ctx.strokeStyle = '#222528'; ctx.lineWidth = 2;
+      for (var j = 0; j < 6; j++) {
+        ctx.beginPath(); ctx.moveTo(Math.random() * 256, Math.random() * 256);
+        ctx.lineTo(Math.random() * 256, Math.random() * 256); ctx.stroke();
+      }
+      var tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(28, 28);
+      return tex;
+    }
+
+    function createBuildingTex(isBrick) {
+      var c = document.createElement('canvas'); c.width = 128; c.height = 256;
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = isBrick ? '#6e3b2e' : '#5e5b54';
+      ctx.fillRect(0, 0, 128, 256);
+      // Tuğla / Kir çizgileri
+      ctx.fillStyle = 'rgba(20,15,12,0.22)';
+      for (var y = 0; y < 256; y += 12) ctx.fillRect(0, y, 128, 2);
+      // Kırık / Karanlık Apartman Pencereleri
+      for (var wy = 20; wy < 230; wy += 42) {
+        for (var wx = 16; wx < 110; wx += 36) {
+          ctx.fillStyle = Math.random() > 0.25 ? '#161a1e' : '#2c353d';
+          ctx.fillRect(wx, wy, 20, 26);
+          ctx.strokeStyle = '#2b2623'; ctx.lineWidth = 2;
+          ctx.strokeRect(wx, wy, 20, 26);
+        }
+      }
+      // Duvarlardan sarkan yeşil sarmaşıklar
+      ctx.fillStyle = 'rgba(46, 92, 36, 0.85)';
+      for (var v = 0; v < 45; v++) {
+        ctx.beginPath();
+        ctx.arc(Math.random() * 128, Math.random() * 256, 4 + Math.random() * 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    var brickMat = new THREE.MeshStandardMaterial({ map: createBuildingTex(true), roughness: 0.88 });
+    var concreteMat = new THREE.MeshStandardMaterial({ map: createBuildingTex(false), roughness: 0.9 });
+    var vineMat = new THREE.MeshLambertMaterial({ color: 0x2d5e24 });
+    var barrierMat = new THREE.MeshStandardMaterial({ color: 0x6b6e68, roughness: 0.95 });
+
+       // Islak Yansımalı Çatlak Asfalt Şehir Zemini (60 FPS Optimize)
+    var ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(220, 220),
+      new THREE.MeshStandardMaterial({ map: createAsphaltTex(), bumpMap: createAsphaltTex(), bumpScale: 0.08, roughness: 0.34, metalness: 0.18 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Menüdeki Fotoğrafın Birebir Sarı Sokak Lambaları ve Hüzmeli Işık Konileri
+    var lampCoords = [[-14, -18], [16, -24], [-18, 22], [18, 16], [0, -38]];
+    var poleMat = new THREE.MeshStandardMaterial({ color: 0x1c211e, roughness: 0.85 });
+    var bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe49e });
+    var beamMat = new THREE.MeshBasicMaterial({ color: 0xffd97d, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false });
+    var poolMat = new THREE.MeshBasicMaterial({ color: 0xffd97d, transparent: true, opacity: 0.16, depthWrite: false });
+
+    for (var li = 0; li < lampCoords.length; li++) {
+      var lx = lampCoords[li][0], lz = lampCoords[li][1];
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 6.2, 6), poleMat);
+      pole.position.set(lx, 3.1, lz);
+      scene.add(pole);
+
+      var arm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.1), poleMat);
+      arm.position.set(lx + 0.7, 6.1, lz);
+      scene.add(arm);
+
+      var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), bulbMat);
+      bulb.position.set(lx + 1.4, 5.95, lz);
+      scene.add(bulb);
+
+      var beam = new THREE.Mesh(new THREE.ConeGeometry(3.4, 6.0, 14, 1, true), beamMat);
+      beam.position.set(lx + 1.4, 3.0, lz);
+      scene.add(beam);
+
+      var lightPool = new THREE.Mesh(new THREE.CircleGeometry(3.3, 14), poolMat);
+      lightPool.rotation.x = -Math.PI / 2;
+      lightPool.position.set(lx + 1.4, 0.03, lz);
+      scene.add(lightPool);
+    }
+
+        // Islak Asfalt Üzeri Yansımalı Su Birikintileri (60 FPS Dostu)
+    var puddleMat = new THREE.MeshStandardMaterial({ color: 0x0e1714, roughness: 0.08, metalness: 0.85, transparent: true, opacity: 0.78 });
+    var puddleCoords = [[-11, -15, 3.2], [14, -21, 2.8], [-15, 19, 3.5], [16, 15, 2.6], [-2, -10, 2.4], [5, 8, 3.0]];
+    for (var pi = 0; pi < puddleCoords.length; pi++) {
+      var puddle = new THREE.Mesh(new THREE.CircleGeometry(puddleCoords[pi][2], 14), puddleMat);
+      puddle.rotation.x = -Math.PI / 2;
+      puddle.scale.set(1.3, 1, 0.85);
+      puddle.position.set(puddleCoords[pi][0], 0.015, puddleCoords[pi][1]);
+      scene.add(puddle);
+    }
+
+    // Yol kenarı yabani çimen ve ot kümeleri (Hafif kutu kümeleri)
+    for (var gi = 0; gi < 55; gi++) {
+      var grass = new THREE.Mesh(
+        new THREE.BoxGeometry(0.8 + Math.random() * 1.4, 0.28 + Math.random() * 0.35, 0.8 + Math.random() * 1.4),
+        vineMat
+      );
+      grass.position.set((Math.random() - 0.5) * 150, 0.15, (Math.random() - 0.5) * 150);
+      scene.add(grass);
+    }
+
+    // Kıyamet Sonrası Tuğla Apartmanlar ve Sarmaşıklı Binalar
+    for (var i = 0; i < 18; i++) {
+      var h = 7 + Math.random() * 14;
+      var w = 5 + Math.random() * 5;
+      var d = 5 + Math.random() * 5;
+      var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), i % 2 === 0 ? brickMat : concreteMat);
+      var bx = (Math.random() - 0.5) * 145;
+      var bz = (Math.random() - 0.5) * 145;
+      if (Math.abs(bx) < 15 && Math.abs(bz) < 15) bx += 24;
+      b.position.set(bx, h / 2, bz);
+      b.castShadow = true;
+      b.receiveShadow = true;
+      scene.add(b);
+      obstacles.push({ x: bx, z: bz, halfW: w / 2, halfD: d / 2, height: h });
+
+      // Bina cephesine 3D sarmaşık sarkıtı
+      var vine = new THREE.Mesh(new THREE.BoxGeometry(w * 0.65, h * 0.55, d + 0.15), vineMat);
+      vine.position.set(bx, h * 0.45, bz);
+      scene.add(vine);
+      // Kırık Beton Balkonlar ve Üstten Sarkan Yoğun Sarmaşık Perdeleri (60 FPS Dostu)
+      var floors = Math.floor(h / 4);
+      for (var fl = 1; fl < floors; fl++) {
+        if (Math.random() < 0.65) {
+          var side = fl % 2 === 0 ? 1 : -1;
+          var balcY = fl * 3.8;
+          var balcFloor = new THREE.Mesh(new THREE.BoxGeometry(w * 0.42, 0.22, 1.15), concreteMat);
+          balcFloor.position.set(bx + (Math.random() - 0.5) * (w * 0.3), balcY, bz + side * (d / 2 + 0.5));
+          scene.add(balcFloor);
+
+          var balcRail = new THREE.Mesh(new THREE.BoxGeometry(w * (0.25 + Math.random() * 0.17), 0.68, 0.14), concreteMat);
+          balcRail.position.set(balcFloor.position.x, balcY + 0.38, bz + side * (d / 2 + 1.0));
+          balcRail.rotation.z = (Math.random() - 0.5) * 0.14;
+          scene.add(balcRail);
+
+          if (Math.random() < 0.7) {
+            var hangVine = new THREE.Mesh(new THREE.BoxGeometry(w * 0.28, 2.4 + Math.random() * 1.8, 0.18), vineMat);
+            hangVine.position.set(balcFloor.position.x, balcY - 0.8, bz + side * (d / 2 + 0.95));
+            scene.add(hangVine);
+          }
+        }
+      }
+
+    }
+
+    // Beton Yol Bariyerleri (Siper Blokları)
+    for (var bi2 = 0; bi2 < 12; bi2++) {
+      var barX = (Math.random() - 0.5) * 90;
+      var barZ = (Math.random() - 0.5) * 90;
+      if (Math.abs(barX) < 8 && Math.abs(barZ) < 8) barX += 14;
+      var bar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.15, 0.7), barrierMat);
+      bar.position.set(barX, 0.57, barZ);
+      bar.castShadow = true;
+      bar.receiveShadow = true;
+      scene.add(bar);
+      obstacles.push({ x: barX, z: barZ, halfW: 1.6, halfD: 0.35, height: 1.15 });
+    }
+
+    // Terk Edilmiş Askeri Kamyon Enkazları
+    var truckMat = new THREE.MeshStandardMaterial({ color: 0x3b4734, roughness: 0.85 });
+    for (var ti = 0; ti < 4; ti++) {
+      var tx = (Math.random() - 0.5) * 85;
+      var tz = (Math.random() - 0.5) * 85;
+      if (Math.abs(tx) < 12 && Math.abs(tz) < 12) tx -= 18;
+      var truckGrp = new THREE.Group();
+      var cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 1.8), truckMat);
+      cab.position.set(0, 1.1, -1.6); cab.castShadow = true; truckGrp.add(cab);
+      var cargo = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.1, 3.4), truckMat);
+      cargo.position.set(0, 1.25, 1.1); cargo.castShadow = true; truckGrp.add(cargo);
+      truckGrp.position.set(tx, 0, tz);
+      scene.add(truckGrp);
+      obstacles.push({ x: tx, z: tz, halfW: 1.25, halfD: 2.6, height: 2.3 });
+    }
+    // Oyuncu: Siyah Stickman (Çöp Adam) Karakteri (TPS görünümü için)
+    var playerMat = new THREE.MeshStandardMaterial({ color: 0x181a1d, roughness: 0.45, metalness: 0.2 });
+    var pModel = buildStickmanBody(playerMat, true);
+    playerGrp = pModel.grp;
+    playerTorso = pModel.torso;
+    playerHead = pModel.head;
+    armL = pModel.armL;
+    armR = pModel.armR;
+    legL = pModel.legL;
+    legR = pModel.legR;
+    playerGrp.position.set(0, 0, 0);
+    scene.add(playerGrp);
+
+    // TPS Elde Silah Modelleri (Sağ el pozisyonu)
+        tpsPistolModel = createGunMesh(1);
+    tpsPistolModel.position.set(0.24, 1.25, -0.35);
+    playerGrp.add(tpsPistolModel);
+
+    tpsShotgunModel = createGunMesh(2);
+    tpsShotgunModel.position.set(0.24, 1.25, -0.35);
+    tpsShotgunModel.visible = false;
+    playerGrp.add(tpsShotgunModel);
+
+    tpsRifleModel = createGunMesh(3);
+    tpsRifleModel.position.set(0.24, 1.25, -0.35);
+    tpsRifleModel.visible = false;
+    playerGrp.add(tpsRifleModel);
+
+    fpsWeaponGrp = new THREE.Group();
+    fpsWeaponGrp.position.set(0.26, -0.24, -0.5);
+    fpsWeaponGrp.visible = false;
+    fpsPistol = createGunMesh(1);
+    fpsShotgun = createGunMesh(2);
+    fpsShotgun.visible = false;
+    fpsRifle = createGunMesh(3);
+    fpsRifle.visible = false;
+    fpsWeaponGrp.add(fpsPistol);
+    fpsWeaponGrp.add(fpsShotgun);
+    fpsWeaponGrp.add(fpsRifle);
+    camera.add(fpsWeaponGrp);
+
+    // İlk Dalga Zombileri ve Ganimet Kutuları
+    for (var zi = 0; zi < 8; zi++) spawnZombie(0.024 + Math.random() * 0.015);
+    for (var li = 0; li < 8; li++) spawnLootBox();
+
+    document.addEventListener('keydown', function(e) {
+      if (e.code === 'KeyW') keys.w = 1;
+      if (e.code === 'KeyA') keys.a = 1;
+      if (e.code === 'KeyS') keys.s = 1;
+      if (e.code === 'KeyD') keys.d = 1;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.shift = true;
+      if (e.code === 'Digit1') switchWeapon(1);
+      if (e.code === 'Digit2') switchWeapon(2);
+      if (e.code === 'Digit3') switchWeapon(3);
+      if (e.code === 'KeyC') isLookBack = true;
+      if (e.code === 'Space' && isGrounded) { playerVelY = 0.24; isGrounded = false; playTone(210, 'sine', 0.08, 0.12); }
+      if (e.code === 'KeyV') {
+        isTPS = !isTPS;
+        camModeIndicator.textContent = isTPS ? 'Kamera: TPS (V)' : 'Kamera: FPS (V)';
+        playerGrp.visible = isTPS;
+        fpsWeaponGrp.visible = !isTPS;
+      }
+      if (e.code === 'KeyF') toggleFlashlight();
+      if (e.code === 'KeyR' && oyunAktif && !isReloading) {
+        var w = weapons[currentWeapon];
+        if (w.ammo < w.magSize && w.reserve > 0) {
+          isReloading = true;
+          reloadTimer = 85;
+          playReloadSound();
+          updateWeaponHUD();
+        }
+      }
+    });
+
+    document.addEventListener('keyup', function(e) {
+      if (e.code === 'KeyW') keys.w = 0;
+      if (e.code === 'KeyC') isLookBack = false;
+      if (e.code === 'KeyA') keys.a = 0;
+      if (e.code === 'KeyS') keys.s = 0;
+      if (e.code === 'KeyD') keys.d = 0;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.shift = false;
+    });
+
+    document.body.addEventListener('click', function() {
+      initAudio();
+      if (oyunAktif && !isLocked) {
+        try { document.body.requestPointerLock(); } catch(err) {}
+    
+      }
+    });
+       document.body.addEventListener('mousedown', function(e) {
+      var w = weapons[currentWeapon];
+      if (e.button === 0) isMouseDown = true;
+      if (e.button === 0 && oyunAktif && isLocked && !isReloading && Date.now() - lastShotTime > w.cooldown) {
+        fireWeapon();
+        lastShotTime = Date.now();
+      }
+      if (e.button === 2 && oyunAktif && isLocked) {
+        isAiming = true;
+      }
+    });
+
+    document.body.addEventListener('mouseup', function(e) {
+      if (e.button === 0) isMouseDown = false;
+      if (e.button === 2) {
+        isAiming = false;
+      }
+    });
+
+    document.addEventListener('contextmenu', function(e) {
+      e.preventDefault();
+    });
+
+    document.addEventListener('pointerlockchange', function() {
+      isLocked = document.pointerLockElement === document.body;
+      if (isLocked) {
+        overlay.style.display = 'none';
+        oyunAktif = true;
+      } else {
+        overlay.style.display = 'flex';
+        oyunAktif = false;
+      }
+    });
+
+    document.addEventListener('mousemove', function(e) {
+      if (!isLocked) return;
+      yaw -= e.movementX * 0.0022;
+      pitch -= e.movementY * 0.0022;
+      pitch = Math.max(-0.85, Math.min(0.85, pitch));
+    });
+
+    startBtn.addEventListener('click', function() {
+      initAudio();
+      overlay.style.display = 'none';
+      oyunAktif = true;
+      try { document.body.requestPointerLock(); } catch(err) {}
+    });
+
+    window.addEventListener('resize', function() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+
+    // Anlık Dinamik Namlu Alevi Işığı (Muzzle Flash PointLight)
+    muzzleLight = new THREE.PointLight(0xff9933, 0, 14);
+    scene.add(muzzleLight);
+
+    // 600 Damlalık Yağmur Fırtınası (Tek Çizim Çağrısı - 30 FPS Sabit!)
+    var rainGeo = new THREE.BufferGeometry();
+    var rainPos = new Float32Array(600 * 3);
+    for (var ri = 0; ri < 600; ri++) {
+      rainPos[ri * 3] = (Math.random() - 0.5) * 90;
+      rainPos[ri * 3 + 1] = Math.random() * 28;
+      rainPos[ri * 3 + 2] = (Math.random() - 0.5) * 90;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    rainSystem = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0x9bb5ad, size: 0.14, transparent: true, opacity: 0.45 }));
+    scene.add(rainSystem);
+
+    // Havada Süzülen Karantina Spor Tozları
+    var dustGeo = new THREE.BufferGeometry();
+    var dustPos = new Float32Array(180 * 3);
+    for (var di = 0; di < 180; di++) {
+      dustPos[di * 3] = (Math.random() - 0.5) * 80;
+      dustPos[di * 3 + 1] = 0.5 + Math.random() * 9;
+      dustPos[di * 3 + 2] = (Math.random() - 0.5) * 80;
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    sporeDustSystem = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0x7aff47, size: 0.16, transparent: true, opacity: 0.5 }));
+    scene.add(sporeDustSystem);
+
+
+    updateWeaponHUD();
+    animate();
+  }
+  function resolveCollision(pos, radius) {
+    pos.x = Math.max(-105, Math.min(105, pos.x));
+    pos.z = Math.max(-105, Math.min(105, pos.z));
+    for (var oi = 0; oi < obstacles.length; oi++) {
+      if (pos.y >= obstacles[oi].height - 0.15) continue;
+      var ob = obstacles[oi];
+      var minX = ob.x - ob.halfW - radius;
+      var maxX = ob.x + ob.halfW + radius;
+      var minZ = ob.z - ob.halfD - radius;
+      var maxZ = ob.z + ob.halfD + radius;
+      if (pos.x > minX && pos.x < maxX && pos.z > minZ && pos.z < maxZ) {
+        var pL = pos.x - minX, pR = maxX - pos.x, pT = pos.z - minZ, pB = maxZ - pos.z;
+        var m = Math.min(pL, pR, pT, pB);
+        if (m === pL) pos.x = minX;
+        else if (m === pR) pos.x = maxX;
+        else if (m === pT) pos.z = minZ;
+        else pos.z = maxZ;
+      }
+    }
+  }
+
+  function spawnZombie(spd) {
+    var zMat = new THREE.MeshStandardMaterial({ map: zombieSkinTex, roughness: 0.7 });
+    var zModel = buildStickmanBody(zMat, false);
+    var isBloater = (Math.random() < 0.28);
+    if (isBloater) {
+      zModel.grp.scale.set(1.48, 1.38, 1.48);
+      var bloaterMat = new THREE.MeshStandardMaterial({ color: 0x3b4228, roughness: 0.95 });
+      var sporeGlowMat = new THREE.MeshBasicMaterial({ color: 0x6dff33 });
+      zModel.head.material = bloaterMat;
+      zModel.torso.material = bloaterMat;
+      zModel.armL.material = bloaterMat;
+      zModel.armR.material = bloaterMat;
+      var sac1 = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), sporeGlowMat);
+      sac1.position.set(0.14, 1.32, 0.08); zModel.grp.add(sac1);
+      var sac2 = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), sporeGlowMat);
+      sac2.position.set(-0.15, 1.18, -0.09); zModel.grp.add(sac2);
+    }
+
+    var zGrp = zModel.grp;
+    zGrp.position.set((Math.random() - 0.5) * 110, 0, (Math.random() - 0.5) * 110);
+
+    // Zombi kolları öne doğru saldırı pozisyonunda
+    zModel.armL.rotation.x = -1.2;
+    zModel.armL.position.z = -0.22;
+    zModel.armR.rotation.x = -1.2;
+    zModel.armR.position.z = -0.22;
+
+    var hbBack = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 0.08), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+    hbBack.position.set(0, 2.08, 0);
+    zGrp.add(hbBack);
+
+    var hbFront = new THREE.Mesh(new THREE.PlaneGeometry(0.63, 0.06), new THREE.MeshBasicMaterial({ color: 0x00ff00 }));
+    hbFront.position.set(0, 2.08, 0.01);
+    zGrp.add(hbFront);
+
+    zombies.push({
+      grp: zGrp,
+      model: zModel,
+      hbBack: hbBack,
+      hbFront: hbFront,
+      state: 'patrol',
+      isBloater: isBloater,
+      throwCooldown: 80 + Math.floor(Math.random() * 60),
+      speed: spd,
+      walkPhase: Math.random() * 6,
+   staggerTimer: 0,
+      wanderTarget: new THREE.Vector3().copy(zGrp.position),
+      wanderTime: 0,
+            health: isBloater ? 16 : (3 + Math.floor(wave / 2)),
+      maxHealth: isBloater ? 16 : (3 + Math.floor(wave / 2)),
+      lastGroan: 0
+    });
+    scene.add(zGrp);
+  }
+
+  function spawnLootBox() {
+    var lootType = Math.random() < 0.35 ? 'health' : (Math.random() < 0.55 ? 'pistol' : 'shotgun');
+    var loot = new THREE.Group();
+    loot.position.set((Math.random() - 0.5) * 110, 0.45, (Math.random() - 0.5) * 110);
+
+    var col = lootType === 'health' ? 0x00ff66 : (lootType === 'pistol' ? 0xffcc00 : 0xff6600);
+    var box = new THREE.Mesh(
+      new THREE.BoxGeometry(0.6, 0.55, 0.6),
+      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25 })
+    );
+    box.castShadow = true;
+    loot.add(box);
+
+    var glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 8, 8),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.3 })
+    );
+    loot.add(glow);
+
+    loot.userData = { type: lootType, glow: glow, bobOffset: Math.random() * Math.PI * 2 };
+    scene.add(loot);
+    lootBoxes.push(loot);
+  }
+
+  function toggleFlashlight() {
+    flashlightOn = !flashlightOn;
+    flashlight.visible = flashlightOn;
+    flashIndicator.textContent = 'Fener: ' + (flashlightOn ? 'AÇIK' : 'KAPALI');
+    flashIndicator.style.color = flashlightOn ? '#ffaa00' : '#00ff9f';
+    playTone(800, 'square', 0.04, 0.08);
+  }
+
+  function initAudio() {
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    ambienceOsc = audioCtx.createOscillator();
+    ambienceGain = audioCtx.createGain();
+    ambienceOsc.type = 'sine';
+    ambienceOsc.frequency.setValueAtTime(55, audioCtx.currentTime);
+    ambienceGain.gain.setValueAtTime(0.012, audioCtx.currentTime);
+    ambienceOsc.connect(ambienceGain);
+    ambienceGain.connect(audioCtx.destination);
+    ambienceOsc.start();
+  }
+
+  function playTone(freq, type, duration, vol, when) {
+    if (!audioCtx) return;
+    var t = when || audioCtx.currentTime;
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + duration);
+  }
+
+  function playReloadSound() {
+    initAudio();
+    playTone(300, 'triangle', 0.08, 0.1);
+    playTone(550, 'triangle', 0.1, 0.12, audioCtx.currentTime + 0.15);
+  }
+
+  // Fiziksel 3D Mermi Fırlatma Sistemi
+  function fireWeapon() {
+    var w = weapons[currentWeapon];
+    if (w.ammo <= 0) {
+      playTone(950, 'square', 0.03, 0.09);
+      if (w.reserve > 0 && !isReloading) {
+        isReloading = true;
+        reloadTimer = 85;
+        playReloadSound();
+        updateWeaponHUD();
+      }
+      return;
+    }
+
+    initAudio();
+    if (currentWeapon === 1) {
+      playTone(75, 'sawtooth', 0.14, 0.2);
+      playTone(130, 'square', 0.05, 0.1, audioCtx.currentTime + 0.03);
+    } else {
+      playTone(48, 'sawtooth', 0.24, 0.28);
+      playTone(95, 'square', 0.09, 0.18, audioCtx.currentTime + 0.02);
+    }
+
+    weaponRecoil = currentWeapon === 1 ? 1.0 : 1.75;
+    if (muzzleLight) {
+      muzzleLight.position.set(playerGrp.position.x, playerGrp.position.y + 1.55, playerGrp.position.z);
+      muzzleLight.intensity = 5.5;
+      muzzleLightTimer = 3;
+    }
+
+
+       // Nişangahın baktığı tam hedef noktayı hesapla (yakın ve uzak hedefler için)
+    var ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+    var targetPoint = new THREE.Vector3();
+    var zGroups = zombies.map(function(z) { return z.grp; });
+    var zHits = ray.intersectObjects(zGroups, true);
+    if (zHits.length > 0) {
+      targetPoint.copy(zHits[0].point);
+    } else {
+      ray.ray.at(45, targetPoint);
+    }
+
+    // Mermiyi doğrudan aktif silahın namlu ucundan çıkar
+        var activeGun = isTPS
+      ? (currentWeapon === 1 ? tpsPistolModel : (currentWeapon === 2 ? tpsShotgunModel : tpsRifleModel))
+      : (currentWeapon === 1 ? fpsPistol : (currentWeapon === 2 ? fpsShotgun : fpsRifle));
+    activeGun.updateMatrixWorld(true);
+    var muzzlePos = new THREE.Vector3(
+      0,
+      currentWeapon === 1 ? 0.03 : 0.045,
+      currentWeapon === 1 ? -0.27 : -0.73
+    );
+    activeGun.localToWorld(muzzlePos);
+
+    for (var p = 0; p < w.pellets; p++) {
+      var bGeo = new THREE.SphereGeometry(currentWeapon === 1 ? 0.065 : 0.05, 6, 6);
+      var bMat = new THREE.MeshBasicMaterial({ color: currentWeapon === 1 ? 0xffee33 : 0xff8800 });
+      var bMesh = new THREE.Mesh(bGeo, bMat);
+      bMesh.position.copy(muzzlePos);
+
+      var dir = new THREE.Vector3().subVectors(targetPoint, muzzlePos).normalize();
+      dir.x += (Math.random() - 0.5) * w.spread;
+      dir.y += (Math.random() - 0.5) * w.spread;
+      dir.z += (Math.random() - 0.5) * w.spread;
+      dir.normalize();
+
+      scene.add(bMesh);
+      bullets.push({ mesh: bMesh, vel: dir.multiplyScalar(w.bulletSpeed), life: 90, damage: w.damage });
+    }
+
+    w.ammo--;
+    updateWeaponHUD();
+    if (w.ammo <= 0 && w.reserve > 0) {
+      isReloading = true;
+      reloadTimer = 85;
+      playReloadSound();
+      updateWeaponHUD();
+    }
+  }
+  function update() {
+    for (var ci = 0; ci < clouds.length; ci++) {
+      clouds[ci].position.x += clouds[ci].userData.speed;
+      if (clouds[ci].position.x > 110) clouds[ci].position.x = -110;
+    }
+
+    if (!oyunAktif || !isLocked || !camera) return;
+
+    var curSpd = keys.shift ? runSpeed : speed;
+    var forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    var right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
+    var vel = new THREE.Vector3();
+    if (keys.w) vel.add(forward);
+    if (keys.s) vel.sub(forward);
+    if (keys.d) vel.add(right);
+    if (keys.a) vel.sub(right);
+
+    var isMoving = vel.length() > 0;
+    if (isMoving) {
+      vel.normalize().multiplyScalar(curSpd);
+      playerGrp.position.add(vel);
+      resolveCollision(playerGrp.position, 0.45);
+       
+
+      walkCycle += keys.shift ? 0.24 : 0.15;
+      if (Date.now() - lastFootstepTime > (keys.shift ? 240 : 360)) {
+        lastFootstepTime = Date.now();
+        playTone(keys.shift ? 115 : 95, 'sine', 0.06, 0.025);
+      }
+
+    } else {
+      walkCycle = 0;
+    }
+        // Zıplama, Yerçekimi ve Engel Üstü Zemin Fiziği
+    var groundY = 0;
+    for (var gi = 0; gi < obstacles.length; gi++) {
+      var ob = obstacles[gi];
+      if (Math.abs(playerGrp.position.x - ob.x) < ob.halfW + 0.3 &&
+          Math.abs(playerGrp.position.z - ob.z) < ob.halfD + 0.3 &&
+          playerGrp.position.y >= ob.height - 0.25) {
+          groundY = Math.max(groundY, ob.height);
+      }
+    }
+
+    playerGrp.position.y += playerVelY;
+    if (playerGrp.position.y > groundY) {
+      playerVelY -= 0.013;
+    } else {
+      playerGrp.position.y = groundY;
+      playerVelY = 0;
+      isGrounded = true;
+    }
+
+    // Çöp Adam Karakter Yönü ve Yürüme Animasyonu
+    playerGrp.rotation.y = yaw;
+    if (legL && legR) {
+      legL.rotation.x = Math.sin(walkCycle) * 0.65;
+      legR.rotation.x = -Math.sin(walkCycle) * 0.65;
+    }
+    if (armL && armR) {
+      armL.rotation.x = -1.1 + Math.sin(walkCycle) * 0.15;
+            if (weaponDrawTimer > 0) {
+        weaponDrawTimer--;
+        armR.rotation.x = currentWeapon === 1 ? -0.15 : 0.85;
+        armR.rotation.z = currentWeapon === 1 ? -0.25 : 0.35;
+      } else {
+        armR.rotation.x = -1.25 - weaponRecoil * 0.35;
+        armR.rotation.z = 0;
+      }
+
+    }
+
+       // Yumuşak Yakınlaştırma (Zoom / FOV) ve Nişangah Daraltma
+    var targetFov = isAiming ? 44 : 72;
+    if (Math.abs(camera.fov - targetFov) > 0.1) {
+      camera.fov += (targetFov - camera.fov) * 0.18;
+      camera.updateProjectionMatrix();
+    }
+    crosshair.style.transform = isAiming ? 'translate(-50%, -50%) scale(0.65)' : 'translate(-50%, -50%) scale(1)';
+    crosshair.style.borderColor = isAiming ? '#ffaa00' : '#00ff9f';
+
+    // TPS (Omuz Üstü) ve FPS Kamera Konumlandırma (Nişan Alma Destekli)
+        if (isTPS) {
+      if (isLookBack) {
+        var frontOffset = new THREE.Vector3(-0.35, 1.65, -2.55);
+        frontOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+        camera.position.copy(playerGrp.position).add(frontOffset);
+        camera.lookAt(playerGrp.position.clone().add(new THREE.Vector3(0, 1.38, 0)));
+      } else {
+        var camOffset = isAiming ? new THREE.Vector3(0.48, 1.78, 1.65) : new THREE.Vector3(0.55, 2.05, 3.1);
+        camOffset.applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch * 0.6);
+        camOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+        camera.position.copy(playerGrp.position).add(camOffset);
+        var lookTarget = playerGrp.position.clone().add(new THREE.Vector3(0, 1.52, 0)).add(
+          new THREE.Vector3(-Math.sin(yaw) * 14, Math.sin(pitch) * 11, -Math.cos(yaw) * 14)
+        );
+        camera.lookAt(lookTarget);
+      }
+    } else {
+            camera.position.set(playerGrp.position.x, playerGrp.position.y + 1.65, playerGrp.position.z);
+      var euler = new THREE.Euler(pitch, yaw, 0, 'YXZ');
+      camera.quaternion.setFromEuler(euler);
+      if (fpsWeaponGrp) {
+        var targetX = isAiming ? 0.0 : 0.26;
+        var targetY = isAiming ? -0.16 : -0.24;
+        fpsWeaponGrp.position.x += (targetX - fpsWeaponGrp.position.x) * 0.2;
+        fpsWeaponGrp.position.y += (targetY - fpsWeaponGrp.position.y) * 0.2;
+      }
+    }
+
+
+    // Gece / Gündüz Döngüsü
+    timeOfDay += 0.00025;
+    if (timeOfDay > 1) timeOfDay = 0;
+    var angle = timeOfDay * Math.PI * 2;
+    var sunY = Math.sin(angle) * 40;
+    sun.position.set(Math.cos(angle) * 50, sunY, -20);
+    moon.position.set(-Math.cos(angle) * 50, -sunY, -20);
+    var isDay = sunY > 0;
+    var dayFactor = isDay ? Math.min(1, sunY / 25) : 0;
+    dirLightObj.intensity = 0.25 + dayFactor * 0.7;
+    // scene.background.setRGB(0.05 + dayFactor * 0.57, 0.07 + dayFactor * 0.70, 0.09 + dayFactor * 0.53);
+    // scene.fog.color.copy(scene.background);
+    dayNightIndicator.textContent = isDay ? 'GÜNDÜZ' : 'GECE';
+
+    // El Feneri Güncellemesi
+    flashlight.position.copy(camera.position);
+    var camDir = new THREE.Vector3();
+    camera.getWorldDirection(camDir);
+    flashlightTarget.position.copy(camera.position).add(camDir.multiplyScalar(12));
+    flashlight.target.updateMatrixWorld();
+    if (isMouseDown && currentWeapon === 3 && oyunAktif && isLocked && !isReloading && Date.now() - lastShotTime > weapons[3].cooldown) {
+      fireWeapon();
+      lastShotTime = Date.now();
+    }
+
+    // Fiziksel 3D Mermi Hareketi ve Zombi Çarpışma Kontrolü
+    for (var bi = bullets.length - 1; bi >= 0; bi--) {
+      var b = bullets[bi];
+      b.mesh.position.add(b.vel);
+      b.life--;
+      var hit = false;
+      // Merminin bina duvarlarına çarpması
+      for (var oi = 0; oi < obstacles.length; oi++) {
+        var ob = obstacles[oi];
+        if (Math.abs(b.mesh.position.x - ob.x) < ob.halfW &&
+            Math.abs(b.mesh.position.z - ob.z) < ob.halfD &&
+            b.mesh.position.y < ob.height) {
+          hit = true;
+          playTone(220, 'triangle', 0.04, 0.06);
+      for (var si = 0; si < 5; si++) {
+        var sp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xffaa00 }));
+        sp.position.copy(b.mesh.position);
+        scene.add(sp);
+        sparks.push({ mesh: sp, vel: new THREE.Vector3((Math.random()-0.5)*0.25, Math.random()*0.18, (Math.random()-0.5)*0.25), life: 14 });
+      }
+
+          break;
+        }
+      }
+
+          if (!hit) for (var zi = zombies.length - 1; zi >= 0; zi--) {
+        var z = zombies[zi];
+        var dx = b.mesh.position.x - z.grp.position.x;
+        var dz = b.mesh.position.z - z.grp.position.z;
+                                       var headCenterY = z.isBloater ? 2.31 : 1.68;
+          var headRadiusSq = z.isBloater ? (0.62 * 0.62) : (0.44 * 0.44);
+          var prevX = b.mesh.position.x - b.vel.x * 0.5;
+          var prevY = b.mesh.position.y - b.vel.y * 0.5;
+          var prevZ = b.mesh.position.z - b.vel.z * 0.5;
+          var dHeadNow = dx * dx + (b.mesh.position.y - headCenterY) * (b.mesh.position.y - headCenterY) + dz * dz;
+          var dHeadMid = (prevX - z.grp.position.x) * (prevX - z.grp.position.x) + (prevY - headCenterY) * (prevY - headCenterY) + (prevZ - z.grp.position.z) * (prevZ - z.grp.position.z);
+          var isHeadHit = (dHeadNow < headRadiusSq) || (dHeadMid < headRadiusSq);
+          var bodyTopY = z.isBloater ? 1.85 : 1.35;
+          var bodyRadSq = z.isBloater ? 1.45 : 0.72;
+          var isBodyHit = !isHeadHit && (b.mesh.position.y >= 0.05 && b.mesh.position.y <= bodyTopY) && (dx * dx + dz * dz < bodyRadSq);
+
+          if (isHeadHit || isBodyHit) {
+            var isHeadshot = isHeadHit;
+            z.health -= isHeadshot ? (b.damage * 4) : b.damage;
+          z.state = 'chase';
+          z.staggerTimer = 14;
+          z.model.torso.material.emissive.setHex(0xaa0000);
+          setTimeout((function(zm) { return function() { if (zm && zm.model) zm.model.torso.material.emissive.setHex(0x000000); }; })(z), 120);
+
+          if (isHeadshot) {
+            playTone(1350, 'sine', 0.08, 0.18);
+            headshotBanner.style.opacity = '1';
+            headshotBannerTimer = 35;
+
+            for (var hi = 0; hi < 8; hi++) {
+              var blood = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: 0xd91414 }));
+              blood.position.copy(b.mesh.position);
+              scene.add(blood);
+              sparks.push({ mesh: blood, vel: new THREE.Vector3((Math.random()-0.5)*0.28, Math.random()*0.22, (Math.random()-0.5)*0.28), life: 18 });
+            }
+          }
+
+          if (z.health > 0) {
+            var hpRatio = Math.max(0, z.health / z.maxHealth);
+            z.hbFront.scale.x = hpRatio;
+            z.hbFront.position.x = -0.315 * (1 - hpRatio);
+            playTone(160, 'sawtooth', 0.08, 0.14);
+          } else {
+            z.hbBack.visible = false;
+            z.hbFront.visible = false;
+            var impactDir = b.vel.clone();
+            impactDir.y = 0;
+            if (impactDir.lengthSq() > 0.001) impactDir.normalize();
+            var power = isHeadshot ? 0.25 : (currentWeapon === 2 ? 0.22 : 0.14);
+
+            var parts = [];
+            z.grp.updateMatrixWorld(true);
+            var limbList = [z.model.head, z.model.torso, z.model.armL, z.model.armR, z.model.legL, z.model.legR];
+            for (var li = 0; li < limbList.length; li++) {
+              var mesh = limbList[li];
+              if (!mesh) continue;
+              var wp = new THREE.Vector3();
+              var wq = new THREE.Quaternion();
+              mesh.getWorldPosition(wp);
+              mesh.getWorldQuaternion(wq);
+              scene.add(mesh);
+              mesh.position.copy(wp);
+              mesh.quaternion.copy(wq);
+
+              var isHead = (mesh === z.model.head);
+              var extraForce = (isHead && isHeadshot) ? 1.8 : (0.7 + Math.random() * 0.7);
+              parts.push({
+                mesh: mesh,
+                vel: new THREE.Vector3(
+                  impactDir.x * power * extraForce + (Math.random() - 0.5) * 0.08,
+                  (isHead && isHeadshot ? 0.14 : 0.04) + Math.random() * 0.06,
+                  impactDir.z * power * extraForce + (Math.random() - 0.5) * 0.08
+                ),
+                angVel: new THREE.Vector3(
+                  (Math.random() - 0.5) * 0.28,
+                  (Math.random() - 0.5) * 0.28,
+                  (Math.random() - 0.5) * 0.28
+                ),
+                radius: isHead ? 0.24 : 0.09,
+                grounded: false
+              });
+            }
+            scene.remove(z.grp);
+            corpses.push({ parts: parts, life: 360 });
+            zombies.splice(zi, 1);
+            killCount++;
+            killScoreEl.textContent = 'Öldürülen: ' + killCount;
+          }
+          hit = true;
+          break;
+        }
+        }
+      
+
+      if (hit || b.life <= 0) {
+        scene.remove(b.mesh);
+        bullets.splice(bi, 1);
+      }
+    }
+    for (var si = sparks.length - 1; si >= 0; si--) {
+      sparks[si].mesh.position.add(sparks[si].vel);
+      sparks[si].vel.y -= 0.015;
+      if (--sparks[si].life <= 0) { scene.remove(sparks[si].mesh); sparks.splice(si, 1); }
+    }
+
+         // Gerçek Çok Parçalı Ragdoll Fiziği: Her uzuv kendi ağırlığıyla düşer, döner ve seker
+    // Gerçek Çok Parçalı Ragdoll Fiziği (Sıfır Hata Korumalı)
+    for (var ci = corpses.length - 1; ci >= 0; ci--) {
+      var cp = corpses[ci];
+      if (!cp || !cp.parts || !Array.isArray(cp.parts)) {
+        corpses.splice(ci, 1);
+        continue;
+      }
+      cp.life--;
+
+      for (var k = 0; k < cp.parts.length; k++) {
+        var p = cp.parts[k];
+        if (!p || !p.mesh) continue;
+        if (!p.grounded) {
+          p.mesh.position.add(p.vel);
+          resolveCollision(p.mesh.position, p.radius);
+          p.vel.y -= 0.013;
+          p.vel.x *= 0.96;
+          p.vel.z *= 0.96;
+
+          p.mesh.rotation.x += p.angVel.x;
+          p.mesh.rotation.y += p.angVel.y;
+          p.mesh.rotation.z += p.angVel.z;
+
+          if (p.mesh.position.y <= p.radius) {
+            p.mesh.position.y = p.radius;
+            if (Math.abs(p.vel.y) > 0.035) {
+              p.vel.y = Math.abs(p.vel.y) * 0.35;
+              p.vel.x *= 0.6;
+              p.vel.z *= 0.6;
+              p.angVel.multiplyScalar(0.5);
+            } else {
+              p.grounded = true;
+            }
+          }
+        }
+      }
+
+      if (cp.life <= 0) {
+        for (var rmi = 0; rmi < cp.parts.length; rmi++) {
+          if (cp.parts[rmi] && cp.parts[rmi].mesh) scene.remove(cp.parts[rmi].mesh);
+        }
+        corpses.splice(ci, 1);
+      }
+    }
+// Zombi Yapay Zekası, Takılma Önleyici ve Akıcı Yürüme Animasyonu
+    for (var i = zombies.length - 1; i >= 0; i--) {
+      var z = zombies[i];
+      var dist = z.grp.position.distanceTo(playerGrp.position);
+      if (z.isBloater) {
+        if (z.throwCooldown > 0) z.throwCooldown--;
+        if (dist > 6.5 && dist < 26 && z.throwCooldown <= 0) {
+          z.throwCooldown = 460;
+          z.model.armR.rotation.x = -2.4;
+          var bombMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.22, 10, 10),
+            new THREE.MeshBasicMaterial({ color: 0x5eff29 })
+          );
+          bombMesh.position.set(z.grp.position.x, 1.85, z.grp.position.z);
+          scene.add(bombMesh);
+                    var flightTime = Math.max(58, Math.min(105, dist * 3.8));
+          sporeBombs.push({
+            mesh: bombMesh,
+            vel: new THREE.Vector3(
+              (playerGrp.position.x - z.grp.position.x) / flightTime,
+              (0.5 * 0.014 * flightTime) - (1.25 / flightTime),
+              (playerGrp.position.z - z.grp.position.z) / flightTime
+            ),
+            life: 180
+          });
+          playTone(130, 'sawtooth', 0.16, 0.18);
+        }
+      }
+
+      var moveVec = new THREE.Vector3();
+
+      if (dist < 32 || wave > 1 || z.state === 'chase') {
+        z.state = 'chase';
+        z.grp.lookAt(playerGrp.position.x, 0, playerGrp.position.z);
+        moveVec.subVectors(playerGrp.position, z.grp.position);
+        moveVec.y = 0;
+        if (moveVec.lengthSq() > 0.001) {
+          moveVec.normalize().multiplyScalar(z.speed * 1.5);
+        }
+        z.walkPhase += 0.17;
+
+        if (dist < 1.35) {
+          health -= 0.35;
+          damageFlashTimer = 0.8;
+          if (Date.now() - zombieGroanTimer > 2200) {
+            zombieGroanTimer = Date.now();
+            playTone(65, 'sawtooth', 0.8, 0.08);
+          }
+        }
+      } else {
+        z.wanderTime += 0.015;
+        if (z.wanderTime > 2.5 || z.grp.position.distanceTo(z.wanderTarget) < 1.5) {
+          z.wanderTarget.set((Math.random() - 0.5) * 100, 0, (Math.random() - 0.5) * 100);
+          z.wanderTime = 0;
+        }
+        z.grp.lookAt(z.wanderTarget.x, 0, z.wanderTarget.z);
+        moveVec.subVectors(z.wanderTarget, z.grp.position);
+        moveVec.y = 0;
+        if (moveVec.lengthSq() > 0.001) {
+          moveVec.normalize().multiplyScalar(z.speed * 0.75);
+        }
+        z.walkPhase += 0.1;
+      }
+
+      // Zombilerin üst üste binip donmasını engelleyen ayrışma itmesi
+      for (var j = 0; j < zombies.length; j++) {
+        if (i === j) continue;
+        var diff = new THREE.Vector3().subVectors(z.grp.position, zombies[j].grp.position);
+        diff.y = 0;
+        var dSq = diff.lengthSq();
+        if (dSq > 0.0001 && dSq < 1.1) {
+          moveVec.add(diff.normalize().multiplyScalar(0.03));
+        }
+      }
+
+      z.grp.position.add(moveVec);
+      resolveCollision(z.grp.position, 0.45);
+      z.grp.position.y = 0;
+
+      z.model.legL.rotation.x = Math.sin(z.walkPhase) * 0.6;
+      z.model.legR.rotation.x = -Math.sin(z.walkPhase) * 0.6;
+      z.model.armL.rotation.x = -1.2 + Math.cos(z.walkPhase) * 0.18;
+      z.model.armR.rotation.x = -1.2 - Math.cos(z.walkPhase) * 0.18;
+
+      z.hbBack.lookAt(camera.position);
+      z.hbFront.lookAt(camera.position);
+    }
+
+
+    // Hasar Efekti ve Şarjör Yenileme
+ if (headshotBannerTimer > 0 && --headshotBannerTimer <= 0) headshotBanner.style.opacity = '0'; 
+    // Şişkin Zombi Spor Topları ve Zehirli Yeşil Gaz Bulutları
+    for (var sbi = sporeBombs.length - 1; sbi >= 0; sbi--) {
+      var sb = sporeBombs[sbi];
+      sb.mesh.position.add(sb.vel);
+      sb.vel.y -= 0.014;
+      sb.life--;
+
+      var hitWall = false;
+      for (var oi = 0; oi < obstacles.length; oi++) {
+        var ob = obstacles[oi];
+        if (Math.abs(sb.mesh.position.x - ob.x) < ob.halfW + 0.25 &&
+            Math.abs(sb.mesh.position.z - ob.z) < ob.halfD + 0.25 &&
+            sb.mesh.position.y < ob.height) {
+          hitWall = true;
+          break;
+        }
+      }
+      var hitPlayer = Math.hypot(sb.mesh.position.x - playerGrp.position.x, sb.mesh.position.z - playerGrp.position.z) < 0.85 && sb.mesh.position.y < 1.9;
+
+      if (sb.mesh.position.y <= 0.2 || hitWall || hitPlayer || sb.life <= 0) {
+        var cloudPos = sb.mesh.position.clone();
+        cloudPos.y = Math.max(0.4, cloudPos.y);
+        var puffs = [];
+        for (var gi = 0; gi < 5; gi++) {
+          var puff = new THREE.Mesh(
+            new THREE.SphereGeometry(1.15 + Math.random() * 0.65, 10, 10),
+            new THREE.MeshBasicMaterial({ color: 0x39e622, transparent: true, opacity: 0.34 })
+          );
+          puff.position.set(
+            cloudPos.x + (Math.random() - 0.5) * 1.9,
+            0.75 + Math.random() * 0.75,
+            cloudPos.z + (Math.random() - 0.5) * 1.9
+          );
+          scene.add(puff);
+          puffs.push(puff);
+        }
+        gasClouds.push({ pos: cloudPos, puffs: puffs, life: 240 });
+        playTone(95, 'sawtooth', 0.22, 0.2);
+        scene.remove(sb.mesh);
+        sporeBombs.splice(sbi, 1);
+      }
+    }
+
+    for (var gci = gasClouds.length - 1; gci >= 0; gci--) {
+      var gc = gasClouds[gci];
+      gc.life--;
+      var pDist = Math.hypot(playerGrp.position.x - gc.pos.x, playerGrp.position.z - gc.pos.z);
+      if (pDist < 2.75 && health > 0) {
+        health -= 0.14;
+        healthFill.style.width = Math.max(0, health) + '%';
+        damageFlash.style.background = 'rgba(60, 230, 40, 0.32)';
+        damageFlashTimer = 0.25;
+      }
+      if (gc.life <= 0) {
+        for (var pi2 = 0; pi2 < gc.puffs.length; pi2++) scene.remove(gc.puffs[pi2]);
+        gasClouds.splice(gci, 1);
+      }
+    }
+
+    if (damageFlashTimer > 0) {
+   
+      damageFlashTimer -= 0.03;
+      damageFlash.style.background = 'rgba(255,0,0,' + Math.max(0, damageFlashTimer * 0.45) + ')';
+    }
+    if (isReloading) {
+      reloadTimer--;
+      if (reloadTimer <= 0) {
+        isReloading = false;
+        var w = weapons[currentWeapon];
+        var load = Math.min(w.magSize - w.ammo, w.reserve);
+        w.ammo += load;
+        w.reserve -= load;
+        updateWeaponHUD();
+      }
+    }
+
+    // Silah Geri Tepmesi
+    if (weaponRecoil > 0.001) weaponRecoil *= 0.82;
+    else weaponRecoil = 0;
+
+    if (tpsPistolModel) tpsPistolModel.rotation.x = weaponRecoil * 0.35;
+    if (tpsShotgunModel) tpsShotgunModel.rotation.x = weaponRecoil * 0.4;
+    if (fpsWeaponGrp) {
+      if (isMoving) weaponBobTime += 0.2;
+      fpsWeaponGrp.position.y = -0.24 + Math.sin(weaponBobTime) * 0.012 + weaponRecoil * 0.025;
+      fpsWeaponGrp.position.z = -0.5 + weaponRecoil * 0.08;
+      fpsWeaponGrp.rotation.x = weaponRecoil * 0.28;
+    }
+
+    // Ganimet (Loot) Toplama
+    var nearLoot = null, nearDist = 999;
+    for (var li = lootBoxes.length - 1; li >= 0; li--) {
+      var lb = lootBoxes[li];
+      var d = lb.position.distanceTo(playerGrp.position);
+      if (d < nearDist) { nearDist = d; nearLoot = lb; }
+      lb.position.y = 0.45 + Math.sin(Date.now() * 0.004 + lb.userData.bobOffset) * 0.12;
+      if (d < 1.6) {
+        if (lb.userData.type === 'health') health = Math.min(100, health + 25);
+        else if (lb.userData.type === 'pistol') weapons[1].reserve += 12;
+        else weapons[2].reserve += 6;
+        updateWeaponHUD();
+        scene.remove(lb);
+        lootBoxes.splice(li, 1);
+        playTone(1100, 'sine', 0.1, 0.12);
+      }
+    }
+    if (nearLoot && nearDist < 3.2) {
+      lootHint.style.display = 'block';
+      lootHint.textContent = nearLoot.userData.type === 'health' ? '🟢 İLK YARDIM +25' : (nearLoot.userData.type === 'pistol' ? '🟡 TABANCA MERMİSİ +12' : '🟠 POMPALI FİŞEĞİ +6');
+    } else {
+      lootHint.style.display = 'none';
+    }
+
+    // Dalga Sistemi
+    if (zombies.length === 0 && !waveActive) {
+      waveActive = true;
+      waveTimer = 180;
+      waveIndicator.textContent = 'DALGA ' + wave + ' GEÇİLDİ!';
+    }
+    if (waveActive && --waveTimer <= 0) {
+      wave++;
+      waveActive = false;
+      waveIndicator.textContent = 'DALGA ' + wave;
+      for (var wi = 0; wi < 5 + wave * 2; wi++) spawnZombie(0.024 + Math.random() * 0.015 + wave * 0.006);
+      spawnLootBox(); spawnLootBox();
+    }
+
+    healthFill.style.width = Math.max(0, health) + '%';
+    healthFill.style.background = health < 30 ? '#ff4444' : '#00ff9f';
+    if (health <= 0) {
+      oyunAktif = false;
+      overlay.style.display = 'flex';
+      overlay.innerHTML = '<h1 style="color:#ff4444;">ÖLÜLDÜNÜZ</h1><p>Toplam Öldürülen Zombi: ' + killCount + '</p><button onclick="location.reload()">Tekrar Dene</button>';
+    }
+  }
+    function animate(now) {
+    requestAnimationFrame(animate);
+    if (!now) now = performance.now();
+    if (now - lastFrameTime < 31.5) return;
+    lastFrameTime = now;
+
+    if (oyunAktif) {
+      update();
+      update();
+      if (muzzleLightTimer > 0) {
+        muzzleLightTimer--;
+        if (muzzleLightTimer <= 0 && muzzleLight) muzzleLight.intensity = 0;
+      }
+      if (rainSystem) {
+        var rArr = rainSystem.geometry.attributes.position.array;
+        for (var ri = 1; ri < rArr.length; ri += 3) {
+          rArr[ri] -= 0.65;
+          if (rArr[ri] < 0) rArr[ri] = 28;
+        }
+        rainSystem.geometry.attributes.position.needsUpdate = true;
+      }
+      if (sporeDustSystem) {
+        sporeDustSystem.rotation.y += 0.0012;
+      }
+    }
+    renderer.render(scene, camera);
+  }	
+
+
+
+init();
+})();
+</script>
+</body>
+</html>
